@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { dailyMenu } from '../data/roadmap';
 
 interface Props {
@@ -7,13 +7,46 @@ interface Props {
 
 export function StartButton({ currentPhase }: Props) {
   const [isPlaying, setIsPlaying] = useState(false);
+  const stoppedRef = useRef(false);
+  const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  const speakSequence = useCallback((texts: string[], onDone: () => void) => {
+    let index = 0;
+
+    function speakNext() {
+      if (stoppedRef.current || index >= texts.length) {
+        onDone();
+        return;
+      }
+      const u = new SpeechSynthesisUtterance(texts[index]);
+      u.lang = 'ja-JP';
+      u.rate = 1.0;
+      u.pitch = 1.0;
+      u.volume = 1.0;
+      u.onend = () => {
+        index++;
+        speakNext();
+      };
+      u.onerror = () => {
+        index++;
+        speakNext();
+      };
+      currentUtteranceRef.current = u;
+      window.speechSynthesis.speak(u);
+    }
+
+    speakNext();
+  }, []);
 
   const handleStart = useCallback(() => {
     if (isPlaying) {
+      stoppedRef.current = true;
       window.speechSynthesis.cancel();
       setIsPlaying(false);
       return;
     }
+
+    stoppedRef.current = false;
 
     const day = new Date().getDay();
     const isWeekend = day === 0 || day === 6;
@@ -21,27 +54,19 @@ export function StartButton({ currentPhase }: Props) {
     const menu = isWeekend ? phaseMenu.weekend : phaseMenu.weekday;
     const totalMinutes = menu.reduce((sum, item) => sum + item.minutes, 0);
 
-    const text = [
+    const lines: string[] = [
       `練習を始めます。今日のメニューは合計${totalMinutes}分です。`,
-      ...menu.map((item, i) => `${i + 1}つ目、${item.task}、${item.minutes}分。`),
-      'がんばっていこう！',
-    ].join(' ');
-
-    // 最もシンプルなパターン: 1つのUtteranceに全文結合
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ja-JP';
-    u.rate = 1.0;
-    u.pitch = 1.0;
-    u.volume = 1.0;
-    u.onend = () => setIsPlaying(false);
-    u.onerror = (e) => {
-      console.error('Speech error:', e);
-      setIsPlaying(false);
-    };
+    ];
+    menu.forEach((item, i) => {
+      lines.push(`${i + 1}つ目、${item.task}、${item.minutes}分。`);
+      lines.push(item.guide);
+    });
+    lines.push('以上です。がんばっていこう！');
 
     setIsPlaying(true);
-    window.speechSynthesis.speak(u);
-  }, [isPlaying, currentPhase]);
+    // Chrome対策: cancel()を呼ばずに直接speak
+    speakSequence(lines, () => setIsPlaying(false));
+  }, [isPlaying, currentPhase, speakSequence]);
 
   return (
     <button
