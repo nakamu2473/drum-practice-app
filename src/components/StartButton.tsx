@@ -6,17 +6,32 @@ interface Props {
 }
 
 export function StartButton({ currentPhase: _currentPhase }: Props) {
-  const { isRunning, currentLabel, runSteps, stop } = useGuidedPractice();
+  const { isRunning, currentLabel, runSteps, stop, getAudioCtx } = useGuidedPractice();
 
   const handleStart = useCallback(() => {
     if (isRunning) {
       stop();
       return;
     }
+
+    // ユーザージェスチャ内でAudioContextをunlock（Chrome/iOS対策）
+    const ctx = getAudioCtx();
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+    // 無音を再生してAudioContextをアクティブにする
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.value = 0;
+    osc.start();
+    osc.stop(ctx.currentTime + 0.01);
+
     // TODO: フェーズ・曜日に応じてシーケンスを切替
     const sequence = getPhase1WeekdaySequence();
     runSteps(sequence);
-  }, [isRunning, stop, runSteps]);
+  }, [isRunning, stop, runSteps, getAudioCtx]);
 
   return (
     <div className="space-y-2">
