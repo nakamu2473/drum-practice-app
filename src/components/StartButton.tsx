@@ -1,83 +1,40 @@
-import { useState, useCallback, useRef } from 'react';
-import { dailyMenu } from '../data/roadmap';
+import { useCallback } from 'react';
+import { useGuidedPractice, getPhase1WeekdaySequence } from '../hooks/useGuidedPractice';
 
 interface Props {
   currentPhase: number;
 }
 
-export function StartButton({ currentPhase }: Props) {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const stoppedRef = useRef(false);
-  const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-
-  const speakSequence = useCallback((texts: string[], onDone: () => void) => {
-    let index = 0;
-
-    function speakNext() {
-      if (stoppedRef.current || index >= texts.length) {
-        onDone();
-        return;
-      }
-      const u = new SpeechSynthesisUtterance(texts[index]);
-      u.lang = 'ja-JP';
-      u.rate = 1.0;
-      u.pitch = 1.0;
-      u.volume = 1.0;
-      u.onend = () => {
-        index++;
-        speakNext();
-      };
-      u.onerror = () => {
-        index++;
-        speakNext();
-      };
-      currentUtteranceRef.current = u;
-      window.speechSynthesis.speak(u);
-    }
-
-    speakNext();
-  }, []);
+export function StartButton({ currentPhase: _currentPhase }: Props) {
+  const { isRunning, currentLabel, runSteps, stop } = useGuidedPractice();
 
   const handleStart = useCallback(() => {
-    if (isPlaying) {
-      stoppedRef.current = true;
-      window.speechSynthesis.cancel();
-      setIsPlaying(false);
+    if (isRunning) {
+      stop();
       return;
     }
-
-    stoppedRef.current = false;
-
-    const day = new Date().getDay();
-    const isWeekend = day === 0 || day === 6;
-    const phaseMenu = dailyMenu[currentPhase] ?? dailyMenu[1];
-    const menu = isWeekend ? phaseMenu.weekend : phaseMenu.weekday;
-    const totalMinutes = menu.reduce((sum, item) => sum + item.minutes, 0);
-
-    const lines: string[] = [
-      `練習を始めます。今日のメニューは合計${totalMinutes}分です。`,
-    ];
-    menu.forEach((item, i) => {
-      lines.push(`${i + 1}つ目、${item.task}、${item.minutes}分。`);
-      lines.push(item.guide);
-    });
-    lines.push('以上です。がんばっていこう！');
-
-    setIsPlaying(true);
-    // Chrome対策: cancel()を呼ばずに直接speak
-    speakSequence(lines, () => setIsPlaying(false));
-  }, [isPlaying, currentPhase, speakSequence]);
+    // TODO: フェーズ・曜日に応じてシーケンスを切替
+    const sequence = getPhase1WeekdaySequence();
+    runSteps(sequence);
+  }, [isRunning, stop, runSteps]);
 
   return (
-    <button
-      onClick={handleStart}
-      className={`w-full py-4 rounded-xl text-lg font-bold transition-all shadow-md ${
-        isPlaying
-          ? 'bg-gray-500 text-white hover:bg-gray-600'
-          : 'bg-green-500 text-white hover:bg-green-600 active:scale-95'
-      }`}
-    >
-      {isPlaying ? '⏹ ストップ' : '▶ スタート'}
-    </button>
+    <div className="space-y-2">
+      <button
+        onClick={handleStart}
+        className={`w-full py-4 rounded-xl text-lg font-bold transition-all shadow-md ${
+          isRunning
+            ? 'bg-gray-500 text-white hover:bg-gray-600'
+            : 'bg-green-500 text-white hover:bg-green-600 active:scale-95'
+        }`}
+      >
+        {isRunning ? '⏹ ストップ' : '▶ スタート'}
+      </button>
+      {isRunning && currentLabel && (
+        <div className="text-center text-sm text-gray-600 bg-green-50 rounded-lg py-2 px-3 animate-pulse">
+          {currentLabel}
+        </div>
+      )}
+    </div>
   );
 }
