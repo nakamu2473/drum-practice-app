@@ -18,9 +18,13 @@ interface PracticeStep {
   label?: string;
 }
 
+export type ActiveHand = 'right' | 'left' | 'both' | null;
+
 export function useGuidedPractice() {
   const [isRunning, setIsRunning] = useState(false);
   const [currentLabel, setCurrentLabel] = useState('');
+  const [activeHand, setActiveHand] = useState<ActiveHand>(null);
+  const [isAccentBeat, setIsAccentBeat] = useState(false);
   const stoppedRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const timeoutRef = useRef<number | null>(null);
@@ -122,15 +126,21 @@ export function useGuidedPractice() {
         // 右手・左手を音色で区別
         if (rightBeats.includes(beatInBar)) {
           playRight(now, isAccent);
+          setActiveHand('right');
         } else if (leftBeats.includes(beatInBar)) {
           playLeft(now, isAccent);
+          setActiveHand('left');
         }
       } else {
-        // 通常クリック
+        // 通常クリック（アクセント練習など：両手交互）
         playClick(now, isAccent);
+        setActiveHand(beatInBar % 2 === 0 ? 'right' : 'left');
       }
+      setIsAccentBeat(isAccent);
 
       await wait(interval);
+      setActiveHand(null);
+      setIsAccentBeat(false);
     }
   }
 
@@ -164,7 +174,7 @@ export function useGuidedPractice() {
     setCurrentLabel('');
   }, []);
 
-  return { isRunning, currentLabel, runSteps, stop, getAudioCtx };
+  return { isRunning, currentLabel, activeHand, isAccentBeat, runSteps, stop, getAudioCtx };
 }
 
 // Phase 1 平日の練習シーケンス（約5分）

@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
 import { useGuidedPractice, getPhase1WeekdaySequence } from '../hooks/useGuidedPractice';
+import { DrumVisual } from './DrumVisual';
 
 interface Props {
   currentPhase: number;
 }
 
 export function StartButton({ currentPhase: _currentPhase }: Props) {
-  const { isRunning, currentLabel, runSteps, stop, getAudioCtx } = useGuidedPractice();
+  const { isRunning, currentLabel, activeHand, isAccentBeat, runSteps, stop, getAudioCtx } = useGuidedPractice();
 
   const handleStart = useCallback(() => {
     if (isRunning) {
@@ -19,7 +20,6 @@ export function StartButton({ currentPhase: _currentPhase }: Props) {
     if (ctx.state === 'suspended') {
       ctx.resume();
     }
-    // 無音を再生してAudioContextをアクティブにする
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
@@ -34,7 +34,7 @@ export function StartButton({ currentPhase: _currentPhase }: Props) {
   }, [isRunning, stop, runSteps, getAudioCtx]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <button
         onClick={handleStart}
         className={`w-full py-4 rounded-xl text-lg font-bold transition-all shadow-md ${
@@ -45,10 +45,16 @@ export function StartButton({ currentPhase: _currentPhase }: Props) {
       >
         {isRunning ? '⏹ ストップ' : '▶ スタート'}
       </button>
-      {isRunning && currentLabel && (
-        <div className="text-center text-sm text-gray-600 bg-green-50 rounded-lg py-2 px-3 animate-pulse">
-          {currentLabel}
-        </div>
+
+      {isRunning && (
+        <>
+          <DrumVisual activeHand={activeHand} isAccent={isAccentBeat} />
+          {currentLabel && (
+            <div className="text-center text-sm text-gray-600 bg-green-50 rounded-lg py-2 px-3">
+              {currentLabel}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
