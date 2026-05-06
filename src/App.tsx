@@ -19,6 +19,10 @@ function App() {
     setRecords((prev) => [...prev, record]);
   };
 
+  const handleDeleteRecord = (id: string) => {
+    setRecords((prev) => prev.filter((r) => r.id !== id));
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 md:flex">
       <Navigation activeTab={activeTab} onTabChange={setActiveTab} />
@@ -46,7 +50,7 @@ function App() {
           {activeTab === 'log' && (
             <>
               <PracticeLog currentPhase={currentPhase} onSave={handleSaveRecord} />
-              <PracticeHistory records={records} />
+              <PracticeHistory records={records} onDelete={handleDeleteRecord} />
             </>
           )}
 
